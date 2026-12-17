@@ -14,7 +14,7 @@ editors ──► cms.prachatham.com (WordPress, headless)  ──REST──► 
 
 - **Frontend** (this repo): Next.js 16.4 App Router (Turbopack build), React 19.3, TypeScript, Tailwind CSS v4, framer-motion, sanitize-html, sharp. **No Chakra UI** (README/old docs that mention it are stale).
 - **Content**: WordPress REST API at `https://cms.prachatham.com/?rest_route=/wp/v2/...` (query-string form, not `/wp-json`). Client: `src/lib/wordpress.ts`. Env: `NEXT_PUBLIC_WORDPRESS_API_URL`. Pages revalidate every 60 s (ISR); sitemap/feed hourly.
-- **CMS is not public.** `cms/mu-plugins/headless-redirect.php` (copy of what's on the server) redirects every public page to www; admin, login, REST, GraphQL, uploads stay open. Ops notes: `cms/README.md`.
+- **CMS is not public.** `cms/mu-plugins/headless-redirect.php` (copy of what's on the server) redirects every public page to www; admin, login, REST, GraphQL, uploads stay open. `cms/mu-plugins/lock-registration.php` keeps public sign-up closed (spam accounts were deleted 2026-12-17). Ops notes: `cms/README.md`.
 
 ## 2. Where things are
 
