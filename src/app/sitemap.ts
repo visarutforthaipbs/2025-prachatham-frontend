@@ -1,10 +1,12 @@
 import { MetadataRoute } from "next";
+import { connection } from "next/server";
 import { wordpressApi } from "@/lib/wordpress";
 import { SITE_URL } from "@/lib/site-url";
 
-export const revalidate = 3600;
-
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  // Render per request: the prerendered copy froze twice on Vercel (2026-11-16,
+  // 2026-12-23). CMS fetches keep their own revalidate, so this stays cheap.
+  await connection();
   const baseUrl = SITE_URL;
 
   try {
