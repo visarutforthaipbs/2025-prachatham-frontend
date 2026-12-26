@@ -5,6 +5,12 @@ What readers get when they press "เริ่มอ่าน" on a post: text -
 ## A word is read wrong
 Add it to `public/tts/v1/words.json`: how it is written -> how it sounds in Thai spelling (`"GISTDA": "จิสด้า"`). Keys with Thai letters, digits or dots are replaced as plain text anywhere, so keep them long enough not to hit other words. Then `npm test`.
 
+## Sound (`worker.js`, `tone.js`)
+- **2 decoding steps** instead of 1: smoother, about 15 % more work, no extra download.
+- **A comma or full stop at the end of each phrase only**, so the voice falls there. Do not put one inside a phrase to join two: the model then skips whole clauses (seen in about 1 of 90 joined phrases), and naturalness scores do not notice.
+- **Length check:** a phrase far too short or too long for its syllables is made again with another seed.
+- **Finish:** +8 dB with soft peaks and +4 dB above 3 kHz, because the raw voice is quiet and dull.
+
 ## Files
 | File | Made by |
 |---|---|

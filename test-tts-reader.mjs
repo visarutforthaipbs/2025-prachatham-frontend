@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { Reader } from "./public/tts/v1/reader.js";
 import { readSyllable } from "./public/tts/v1/syllable.js";
+import { complete, finish, longest, syllables } from "./public/tts/v1/tone.js";
 
 const json = (f) => JSON.parse(fs.readFileSync(new URL(`./public/tts/v1/${f}`, import.meta.url), "utf8"));
 const reader = new Reader(json("ipa.json"), { words: json("words.json"), en: json("en.json") });
@@ -45,4 +46,21 @@ test("pieces stay short enough for the model and nothing is dropped", () => {
 test("the credit the voice licence asks for ships with it", () => {
   const notice = fs.readFileSync(new URL("./public/tts/v1/NOTICE.txt", import.meta.url), "utf8");
   for (const s of ["FireH2O", "CC BY-SA 4.0", "Kyutai", "Som TTS", "Porjai", "THAI SER"]) assert.ok(notice.includes(s), s);
+});
+
+test("a phrase with words missing, or one that babbles on, is made again", () => {
+  const p = reader.segments("อนุญาตการจัดการไฟในไร่หมุนเวียน")[0].p, n = syllables(p);
+  assert.ok(n >= 9);
+  assert.equal(complete(p, n * 0.28), true);
+  assert.equal(complete(p, n * 0.05), false);
+  assert.equal(complete(p, longest(p)), false);
+});
+
+test("the finished clip is louder, never clips and has silent ends", () => {
+  const tone = Float32Array.from({ length: 24000 }, (_, i) => 0.1 * Math.sin((2 * Math.PI * 300 * i) / 24000));
+  const out = finish([tone.subarray(0, 9000), tone.subarray(9000)], 24000, 24000), peak = (a) => a.reduce((m, x) => Math.max(m, Math.abs(x)), 0);
+  assert.equal(out.length, 24000);
+  assert.ok(peak(out) > 0.2 * 32767 && peak(out) < 0.3 * 32767);
+  assert.ok(Math.abs(out[0]) < 200 && Math.abs(out.at(-1)) < 1500);
+  assert.ok(peak(finish([tone.map((x) => x * 20)], 24000, 24000)) <= 32767);
 });
