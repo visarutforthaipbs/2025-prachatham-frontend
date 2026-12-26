@@ -1,0 +1,69 @@
+เสียงอ่านบทความของประชาธรรม / Prachatham article voice
+============================================================
+
+เสียงนี้เป็นเสียงสังเคราะห์ด้วย AI ไม่ใช่เสียงคนจริง และสร้างขึ้นบนอุปกรณ์ของผู้อ่านเอง
+This is a synthetic AI voice, not a recording of a person. It is generated on the reader's own device.
+
+voice.bin - licence: CC BY-SA 4.0  https://creativecommons.org/licenses/by-sa/4.0/
+  MrJMThaiTTS_CT by FireH2O, https://huggingface.co/FireH2O/MrJMThaiTTS_CT, CC BY-SA 4.0.
+  A Thai fine-tune of Pocket TTS by Kyutai Labs (CC BY 4.0), trained on Som TTS (CC BY 4.0),
+  Porjai (CC BY-SA 4.0) and THAI SER (CC BY-SA 4.0).
+  Changes by Prachatham: weights stored in 8 bits, and the reference voice (a clip from the synthetic
+  Som TTS dataset, CC BY 4.0) slowed down so that it reads at a calmer pace.
+  voice.bin is shared under the same licence, CC BY-SA 4.0. No warranty.
+  Sources:
+    Pocket TTS            https://huggingface.co/kyutai/pocket-tts
+    Som TTS dataset       https://doi.org/10.5281/zenodo.21530909
+    Porjai                https://doi.org/10.21437/Interspeech.2023-1828
+    THAI SER              https://doi.org/10.1007/s10579-026-09932-w
+  Please do not use it to imitate a person without consent, or pass its output off as a real recording.
+
+engine/ - phonon-tts, the browser package of xn-ptts, MIT or Apache-2.0
+  https://github.com/gabrieldemarmiesse/xn-ptts  commit 7efa26973f81bba42cf2ace8da2c1eb9b605d54d
+  Built with the cargo feature "phoneme-text" added; files renamed. See engine/LICENSE-MIT.txt and engine/LICENSE-APACHE.txt.
+
+ipa.json - Thai word pronunciations from FastThaiG2P, Copyright Amazon.com, Inc. or its affiliates, Apache-2.0
+  https://github.com/awslabs/FastThaiG2P  Changed: a few entries corrected (scripts/tts/ipa-fixes.json).
+
+normalizer.js - Thai number, date and abbreviation rules from MakHamTTS, Apache-2.0
+  https://github.com/wannaphong/MakHamTTS  (Apache-2.0 text: engine/LICENSE-APACHE.txt)
+
+en.json - English words in Thai pronunciation, built by scripts/tts/build_en.mjs from
+  - thai-english-transliteration-dictionary (dictionary: CC BY 4.0)
+    https://github.com/wannaphong/thai-english-transliteration-dictionary
+  - CMUdict, Copyright (C) 1993-2015 Carnegie Mellon University. All rights reserved. BSD-2-Clause:
+    Copyright (C) 1993-2015 Carnegie Mellon University. All rights reserved.
+
+    Redistribution and use in source and binary forms, with or without
+    modification, are permitted provided that the following conditions
+    are met:
+
+    1. Redistributions of source code must retain the above copyright
+       notice, this list of conditions and the following disclaimer.
+       The contents of this file are deemed to be source code.
+
+    2. Redistributions in binary form must reproduce the above copyright
+       notice, this list of conditions and the following disclaimer in
+       the documentation and/or other materials provided with the
+       distribution.
+
+    This work was supported in part by funding from the Defense Advanced
+    Research Projects Agency, the Office of Naval Research and the National
+    Science Foundation of the United States of America, and by member
+    companies of the Carnegie Mellon Sphinx Speech Consortium. We acknowledge
+    the contributions of many volunteers to the expansion and improvement of
+    this dictionary.
+
+    THIS SOFTWARE IS PROVIDED BY CARNEGIE MELLON UNIVERSITY ``AS IS'' AND
+    ANY EXPRESSED OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO,
+    THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+    PURPOSE ARE DISCLAIMED.  IN NO EVENT SHALL CARNEGIE MELLON UNIVERSITY
+    NOR ITS EMPLOYEES BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+    SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+    LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+    DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+    THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+    (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+    OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+worker.js, reader.js, syllable.js, words.json - Prachatham.

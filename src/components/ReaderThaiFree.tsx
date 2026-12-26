@@ -1,6 +1,10 @@
 "use client";
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { FaVolumeUp, FaPlay, FaPause, FaStop, FaCog } from "react-icons/fa";
+import { AI_IDLE, AiVoice, articleParagraphs, canUseAiVoice, TTS_BASE, TTS_DOWNLOAD_MB } from "@/lib/tts/ai-voice";
+
+const VOICE_KEY = "tts:voice"; // "ai" | "device": what the reader picked last
+const AI_OPTION = "ai";
 
 function htmlToChunks(html: string, maxLen = 180) {
   const text = html
@@ -59,6 +63,13 @@ export default function ReaderThaiFree({
   const [error, setError] = useState<string | null>(null);
   const [currentIdx, setCurrentIdx] = useState(0);
 
+  // "ai" = natural voice made on this device (public/tts/v1); "device" = the voice the OS ships with.
+  const [engine, setEngine] = useState<"ai" | "device">("device");
+  const [aiSupported, setAiSupported] = useState(false);
+  const [ai, setAi] = useState(AI_IDLE);
+  const [aiCanResume, setAiCanResume] = useState(false);
+  const aiRef = useRef<AiVoice | null>(null);
+
   const queueRef = useRef<SpeechSynthesisUtterance[]>([]);
   const currentIdxRef = useRef(0);
 
@@ -103,7 +114,74 @@ export default function ReaderThaiFree({
     }
   }, [postKey, chunks.length]);
 
+  useEffect(() => {
+    if (!canUseAiVoice()) return;
+    setAiSupported(true);
+    let picked: string | null = null;
+    try {
+      picked = localStorage.getItem(VOICE_KEY);
+      setAiCanResume(Number(localStorage.getItem(`tts:${postKey}:ai`)) > 0);
+    } catch {
+      // localStorage may be unavailable
+    }
+    if (picked !== "device") setEngine("ai");
+  }, [postKey]);
+
+  useEffect(
+    () => () => {
+      aiRef.current?.dispose();
+      aiRef.current = null;
+    },
+    []
+  );
+
+  useEffect(() => {
+    if (ai.status !== "playing" || ai.idx === 0) return;
+    try {
+      localStorage.setItem(`tts:${postKey}:ai`, String(ai.idx));
+      setAiCanResume(true);
+    } catch {
+      // localStorage may be unavailable
+    }
+  }, [ai.status, ai.idx, postKey]);
+
+  const playAi = useCallback(
+    (fromSaved: boolean) => {
+      const root = document.querySelector<HTMLElement>(articleSelector);
+      if (!root) return;
+      let from = 0;
+      try {
+        if (fromSaved) from = Number(localStorage.getItem(`tts:${postKey}:ai`)) || 0;
+      } catch {
+        // localStorage may be unavailable
+      }
+      setError(null);
+      aiRef.current ??= new AiVoice(
+        (state) => {
+          setAi(state);
+          if (!state.error) return;
+          console.warn("on-device voice failed:", state.error);
+          aiRef.current = null;
+          setEngine("device");
+          setError("เสียงธรรมชาติใช้บนเครื่องนี้ไม่ได้ กด “เริ่มอ่าน” อีกครั้งเพื่อฟังด้วยเสียงของเครื่อง");
+        },
+        () => {
+          setAiCanResume(false);
+          try {
+            localStorage.removeItem(`tts:${postKey}:ai`);
+          } catch {
+            // localStorage may be unavailable
+          }
+        }
+      );
+      aiRef.current.setRate(rate);
+      aiRef.current.play(articleParagraphs(root), from);
+    },
+    [articleSelector, postKey, rate]
+  );
+
   const stopAll = useCallback(() => {
+    aiRef.current?.stop();
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       window.speechSynthesis.cancel();
     }
@@ -161,6 +239,7 @@ export default function ReaderThaiFree({
   );
 
   const playFromStart = useCallback(() => {
+    if (engine === "ai") return playAi(false);
     if (typeof window === "undefined" || !("speechSynthesis" in window)) {
       setError("อุปกรณ์นี้ไม่รองรับการอ่านออกเสียง");
       return;
@@ -168,9 +247,10 @@ export default function ReaderThaiFree({
     if (!chunks.length) return;
     stopAll();
     buildQueue(0);
-  }, [chunks.length, stopAll, buildQueue]);
+  }, [engine, playAi, chunks.length, stopAll, buildQueue]);
 
   const playFromSaved = useCallback(() => {
+    if (engine === "ai") return playAi(true);
     if (typeof window === "undefined" || !("speechSynthesis" in window)) {
       setError("อุปกรณ์นี้ไม่รองรับการอ่านออกเสียง");
       return;
@@ -188,34 +268,56 @@ export default function ReaderThaiFree({
       : 0;
     stopAll();
     buildQueue(start);
-  }, [postKey, chunks.length, stopAll, buildQueue]);
+  }, [engine, playAi, postKey, chunks.length, stopAll, buildQueue]);
 
   const pause = useCallback(() => {
+    if (engine === "ai") return aiRef.current?.pause();
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       if (window.speechSynthesis.speaking && !window.speechSynthesis.paused) {
         window.speechSynthesis.pause();
         setStatus("paused");
       }
     }
-  }, []);
+  }, [engine]);
 
   const resume = useCallback(() => {
+    if (engine === "ai") return aiRef.current?.resume();
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       if (window.speechSynthesis.paused) {
         window.speechSynthesis.resume();
         setStatus("playing");
       }
     }
-  }, []);
+  }, [engine]);
+
+  // One view of whichever voice is on. "loading" (download, or waiting for the next phrase) counts as playing.
+  const isAi = engine === "ai";
+  const viewStatus = !isAi ? status : ai.status === "loading" ? "playing" : ai.status;
+  const viewIdx = isAi ? ai.idx : currentIdx;
+  const viewTotal = isAi ? ai.total : chunks.length;
+  const viewCanResume = isAi ? aiCanResume : canResume;
+
+  const pickVoice = (value: string) => {
+    stopAll();
+    setError(null);
+    const next = value === AI_OPTION ? "ai" : "device";
+    setEngine(next);
+    if (next === "device") setSelectedVoice(voices.find((v) => v.name === value) || null);
+    try {
+      localStorage.setItem(VOICE_KEY, next);
+    } catch {
+      // localStorage may be unavailable
+    }
+  };
 
   // Dispatch TTS status events for the floating player overlay
   useEffect(() => {
     if (typeof window !== "undefined") {
       window.dispatchEvent(new CustomEvent("tts-state-change", {
-        detail: { status, currentIdx, totalChunks: chunks.length, postKey }
+        detail: { status: viewStatus, currentIdx: viewIdx, totalChunks: viewTotal, postKey }
       }));
     }
-  }, [status, currentIdx, chunks.length, postKey]);
+  }, [viewStatus, viewIdx, viewTotal, postKey]);
 
   // Listen to control actions sent from the floating player overlay
   useEffect(() => {
@@ -227,14 +329,14 @@ export default function ReaderThaiFree({
 
       switch (customEvent.detail.action) {
         case "play":
-          if (status === "paused") {
+          if (viewStatus === "paused") {
             resume();
-          } else if (status === "idle") {
+          } else if (viewStatus === "idle") {
             playFromStart();
           }
           break;
         case "pause":
-          if (status === "playing") {
+          if (viewStatus === "playing") {
             pause();
           }
           break;
@@ -250,11 +352,12 @@ export default function ReaderThaiFree({
     return () => {
       window.removeEventListener("tts-control-action", handleControl);
     };
-  }, [postKey, status, resume, playFromStart, pause, stopAll]);
+  }, [postKey, viewStatus, resume, playFromStart, pause, stopAll]);
 
   const changeRate = useCallback(
     (v: number) => {
       setRate(v);
+      aiRef.current?.setRate(v);
       // If currently playing, stop and rebuild from current position with new rate
       if (status === "playing" || status === "paused") {
         const resumeFrom = currentIdxRef.current;
@@ -308,7 +411,7 @@ export default function ReaderThaiFree({
             เริ่มอ่าน
           </button>
 
-          {canResume && status === "idle" && (
+          {viewCanResume && viewStatus === "idle" && (
             <button
               onClick={playFromSaved}
               aria-label="อ่านต่อจากตำแหน่งเดิม"
@@ -318,7 +421,7 @@ export default function ReaderThaiFree({
             </button>
           )}
 
-          {status === "playing" && (
+          {viewStatus === "playing" && (
             <button
               onClick={pause}
               aria-label="หยุดชั่วคราว"
@@ -328,7 +431,7 @@ export default function ReaderThaiFree({
             </button>
           )}
 
-          {status === "paused" && (
+          {viewStatus === "paused" && (
             <button
               onClick={resume}
               aria-label="เล่นต่อ"
@@ -338,7 +441,7 @@ export default function ReaderThaiFree({
             </button>
           )}
 
-          {status !== "idle" && (
+          {viewStatus !== "idle" && (
             <button
               onClick={stopAll}
               aria-label="หยุดการอ่าน"
@@ -363,17 +466,29 @@ export default function ReaderThaiFree({
         </div>
       </div>
 
+      {isAi && (
+        <p className="mt-2 text-sm text-gray-600 dark:text-gray-300" role="status">
+          {ai.status !== "idle" && ai.percent !== null
+            ? `กำลังดาวน์โหลดเสียง ${ai.percent}%`
+            : ai.status === "loading"
+              ? "กำลังเตรียมเสียง…"
+              : ai.status !== "idle" && ai.slow
+                ? "เครื่องนี้สร้างเสียงได้ช้า อาจมีช่วงเงียบระหว่างประโยค เปลี่ยนเป็นเสียงของเครื่องได้ที่ปุ่มตั้งค่า"
+                : `เสียงสังเคราะห์ด้วย AI (ทดลอง) สร้างบนเครื่องของคุณ ดาวน์โหลดครั้งแรกประมาณ ${TTS_DOWNLOAD_MB} MB`}
+        </p>
+      )}
+
       {/* Progress */}
-      {status !== "idle" && chunks.length > 0 && (
+      {viewStatus !== "idle" && viewTotal > 0 && (
         <div className="mt-2 flex items-center gap-3">
           <progress
-            value={currentIdx + 1}
-            max={chunks.length}
+            value={viewIdx + 1}
+            max={viewTotal}
             className="flex-1 h-1.5 accent-brand-600"
             aria-label="ความคืบหน้าการอ่านออกเสียง"
           />
           <span className="text-xs text-gray-500">
-            {currentIdx + 1} / {chunks.length}
+            {viewIdx + 1} / {viewTotal}
           </span>
         </div>
       )}
@@ -401,14 +516,12 @@ export default function ReaderThaiFree({
               <label htmlFor="tts-voice" className="mb-1 font-medium text-gray-700 block">เสียง</label>
               <select
                 id="tts-voice"
-                value={selectedVoice?.name || ""}
-                onChange={(e) =>
-                  setSelectedVoice(
-                    voices.find((v) => v.name === e.target.value) || null
-                  )
-                }
+                value={isAi ? AI_OPTION : selectedVoice?.name || ""}
+                onChange={(e) => pickVoice(e.target.value)}
                 className="w-full sm:w-[200px] text-sm border border-gray-300 rounded-lg px-2 py-1 bg-white focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
               >
+                {aiSupported && <option value={AI_OPTION}>เสียงธรรมชาติ AI (ทดลอง)</option>}
+                {!isAi && !selectedVoice && <option value="">เสียงของเครื่อง</option>}
                 {(hasThai
                   ? voices.filter((v) => v.lang?.toLowerCase().startsWith("th"))
                   : voices.slice(0, 5)
@@ -423,7 +536,16 @@ export default function ReaderThaiFree({
             </div>
           </div>
 
-          {!hasThai && (
+          {isAi && (
+            <p className="mt-3 text-sm text-gray-600 dark:text-gray-300">
+              เสียงสังเคราะห์ ไม่ใช่เสียงคนจริง · MrJMThaiTTS_CT โดย FireH2O (CC BY-SA 4.0) ปรับขนาดไฟล์โดยประชาธรรม{" "}
+              <a href={`${TTS_BASE}/NOTICE.txt`} className="inline-flex items-center min-h-[44px] underline">
+                เครดิตและสัญญาอนุญาต
+              </a>
+            </p>
+          )}
+
+          {!isAi && !hasThai && (
             <p className="text-xs text-orange-600 mt-2" role="alert">
               <span aria-hidden="true">⚠️</span> ไม่พบเสียงภาษาไทย อาจอ่านไม่ถูกต้อง
             </p>

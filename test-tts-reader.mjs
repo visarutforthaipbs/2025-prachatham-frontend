@@ -1,0 +1,48 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { Reader } from "./public/tts/v1/reader.js";
+import { readSyllable } from "./public/tts/v1/syllable.js";
+
+const json = (f) => JSON.parse(fs.readFileSync(new URL(`./public/tts/v1/${f}`, import.meta.url), "utf8"));
+const reader = new Reader(json("ipa.json"), { words: json("words.json"), en: json("en.json") });
+const say = (t) => reader.segments(t).map((s) => s.p).join(" ");
+
+test("spelling rules read syllables the dictionary lacks", () => {
+  assert.equal(readSyllable("กิน"), "kin˧");
+  assert.equal(readSyllable("หนา"), "naː˩˩˦");
+  assert.equal(readSyllable("คาด"), "kʰaːt̚˥˩");
+  assert.equal(readSyllable("ฟิล์ม"), "fim˧");
+  assert.equal(readSyllable("กฤษ"), "krit̚˨˩");
+});
+
+test("everyday words are not read letter by letter", () => {
+  assert.equal(say("ไทย"), "tʰaj˧");
+  assert.equal(say("จบ"), "t͡ɕop̚˨˩");
+  assert.equal(say("พฤษภาคม"), "pʰrɯt̚˦˥.sa˨˩.pʰaː˧.kʰom˧");
+});
+
+test("abbreviations, decimals, ranges and names we use", () => {
+  assert.equal(say("ร่างพ.ร.บ.อากาศสะอาด"), say("ร่าง พอรอบอ อากาศสะอาด"));
+  assert.equal(say("นายกอบจ.เชียงใหม่"), say("นายก ออบอจอ เชียงใหม่"));
+  assert.equal(say("PM2.5"), say("พีเอ็มสองจุดห้า"));
+  assert.equal(say("12-15 คน"), say("สิบสองถึงสิบห้าคน"));
+  assert.equal(say("เด็กๆ"), say("เด็กเด็ก"));
+  assert.equal(say("FireD"), say("ไฟดี"));
+  assert.equal(say("257 ราย[1]"), say("257 ราย"));
+  assert.equal(say("1 มกราคม–29 เมษายน"), say("1 มกราคมถึง 29 เมษายน"));
+  assert.match(say("ชาวปกาเกอะญอ"), /kɤʔ/);
+});
+
+test("pieces stay short enough for the model and nothing is dropped", () => {
+  const pieces = reader.segments("ประชาชนในพื้นที่ป่า".repeat(60) + "\nจบข่าว");
+  assert.ok(pieces.every((s) => s.p.length <= 230 && s.gap >= 0));
+  assert.ok(!pieces.some((s) => s.p.includes("undefined") || s.p.includes("null")));
+  const syllables = (t) => say(t).split(/[ .]/).length;
+  assert.equal(syllables("ประชาชนในพื้นที่ป่า".repeat(60)), 60 * syllables("ประชาชนในพื้นที่ป่า"));
+});
+
+test("the credit the voice licence asks for ships with it", () => {
+  const notice = fs.readFileSync(new URL("./public/tts/v1/NOTICE.txt", import.meta.url), "utf8");
+  for (const s of ["FireH2O", "CC BY-SA 4.0", "Kyutai", "Som TTS", "Porjai", "THAI SER"]) assert.ok(notice.includes(s), s);
+});
