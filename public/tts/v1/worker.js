@@ -3,9 +3,10 @@
 // out: {t:"progress", done, total} · {t:"ready"} · {t:"total", n, run} · {t:"clip", i, run, pcm, rate, gap, ms} · {t:"error", message}
 import init, { Model } from "./engine/phonon_tts.js";
 import { Reader } from "./reader.js";
+import { complete, finish, longest } from "./tone.js";
 
 const at = (f) => new URL(f, import.meta.url);
-const SEED = 4242424242424242n, TEMPERATURE = 0.3;
+const SEEDS = [22n, 33n, 11n], TEMPERATURE = 0.3, STEPS = 2; // steps: 1 is the default; 2 sounds smoother and costs about 15 % more time
 let model, voice, rate, reader, segments = [];
 
 // One Relaxed SIMD instruction: Safari cannot compile it and gets the plain SIMD build.
@@ -53,18 +54,28 @@ async function load() {
     init({ module_or_path: at(WebAssembly.validate(RELAXED) ? "engine/phonon_tts_relaxed.wasm" : "engine/phonon_tts_simd.wasm") })]);
   reader = new Reader(ipa, { words, en });
   const u = unpack(buf), bytes = (x) => new TextEncoder().encode(JSON.stringify(x));
-  model = await Model.load(u.model, bytes(u.meta.tokenizer), bytes(u.meta.config), "f32", "none", "none", [], "cpu");
+  model = await Model.load(u.model, bytes(u.meta.tokenizer), bytes({ ...u.meta.config, lsd_decode_steps: STEPS }), "f32", "none", "none", [], "cpu");
   voice = model.add_voice(u.voice); rate = model.sample_rate();
 }
 
-async function say({ i, run }) {
-  const { p, gap } = segments[i], t0 = performance.now(), chunks = []; let n = 0;
-  const limit = rate * (3 + p.length * 0.12); // a voice that misses its stop sign must not babble on
-  model.start_generation(voice, p, TEMPERATURE, SEED);
+async function speak(p, seed) {
+  const chunks = [], limit = rate * longest(p); let n = 0;
+  model.start_generation(voice, p, TEMPERATURE, seed);
   while (n < limit && model.next_chunk() !== undefined) for (let pcm; n < limit && (pcm = await model.generation_step()) !== undefined; ) { chunks.push(pcm); n += pcm.length; }
   model.stop_generation();
-  const pcm = new Int16Array(n); let k = 0;
-  for (const c of chunks) for (const x of c) pcm[k++] = Math.max(-1, Math.min(1, x)) * 32767;
+  return { chunks, n };
+}
+
+async function say({ i, run }) {
+  const { p, gap } = segments[i], t0 = performance.now();
+  // The mark tells the voice to let the phrase fall. Only at the end: a comma inside a phrase makes it skip whole clauses.
+  const text = p + (gap >= 0.5 ? "." : gap >= 0.1 ? "," : "");
+  let best = null;
+  for (const seed of SEEDS) {
+    best = await speak(text, seed);
+    if (complete(p, best.n / rate)) break;
+  }
+  const pcm = finish(best.chunks, best.n, rate);
   postMessage({ t: "clip", i, run, pcm, rate, gap, ms: performance.now() - t0 }, [pcm.buffer]);
 }
 
