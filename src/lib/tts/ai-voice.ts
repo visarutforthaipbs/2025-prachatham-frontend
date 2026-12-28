@@ -1,12 +1,12 @@
-// Plays the on-device Thai voice in public/tts/v1. No React here: the component subscribes to `onChange`.
+// Plays the on-device Thai voice in public/tts/v2. No React here: the component subscribes to `onChange`.
 // Browsers report "ended" up to 0.7 s late, so phrases are joined into long stretches instead of
 // being played one by one: otherwise every breath would become a hole.
 // Clips go through one <audio> element, not Web Audio: it keeps the pitch when the speed changes,
 // ignores the iPhone silent switch and keeps playing with the screen locked.
 
-export const TTS_BASE = "/tts/v1";
+export const TTS_BASE = "/tts/v2";
 /** voice + dictionaries + engine as sent over the network. Shown to the reader before the first download. */
-export const TTS_DOWNLOAD_MB = 16;
+export const TTS_DOWNLOAD_MB = 9;
 
 export type AiVoiceState = {
   status: "idle" | "loading" | "playing" | "paused";

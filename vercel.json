@@ -57,7 +57,25 @@
       ]
     },
     {
+      "source": "/tts/v2/voice.bin",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
       "source": "/tts/v1/engine/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/tts/v2/engine/(.*)",
       "headers": [
         {
           "key": "Cache-Control",

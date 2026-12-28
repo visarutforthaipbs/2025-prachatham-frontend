@@ -1,11 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { Reader } from "./public/tts/v1/reader.js";
-import { readSyllable } from "./public/tts/v1/syllable.js";
-import { complete, finish, longest, syllables } from "./public/tts/v1/tone.js";
+import { Reader } from "./public/tts/v2/reader.js";
+import { readSyllable } from "./public/tts/v2/syllable.js";
+import { complete, finish, longest, syllables } from "./public/tts/v2/tone.js";
 
-const json = (f) => JSON.parse(fs.readFileSync(new URL(`./public/tts/v1/${f}`, import.meta.url), "utf8"));
+const json = (f) => JSON.parse(fs.readFileSync(new URL(`./public/tts/v2/${f}`, import.meta.url), "utf8"));
 const reader = new Reader(json("ipa.json"), { words: json("words.json"), en: json("en.json") });
 const say = (t) => reader.segments(t).map((s) => s.p).join(" ");
 
@@ -61,8 +61,15 @@ test("pieces stay short enough for the model and nothing is dropped", () => {
   assert.equal(syllables("ประชาชนในพื้นที่ป่า".repeat(60)), 60 * syllables("ประชาชนในพื้นที่ป่า"));
 });
 
+test("the download bar knows the size of the voice file", () => {
+  // Vercel sends voice.bin without a content-length, so the bar relies on the number written in worker.js
+  const size = fs.statSync(new URL("./public/tts/v2/voice.bin", import.meta.url)).size;
+  const worker = fs.readFileSync(new URL("./public/tts/v2/worker.js", import.meta.url), "utf8");
+  assert.equal(Number(worker.match(/content-length"\)\) \|\| (\d+)/)[1]), size);
+});
+
 test("the credit the voice licence asks for ships with it", () => {
-  const notice = fs.readFileSync(new URL("./public/tts/v1/NOTICE.txt", import.meta.url), "utf8");
+  const notice = fs.readFileSync(new URL("./public/tts/v2/NOTICE.txt", import.meta.url), "utf8");
   for (const s of ["FireH2O", "CC BY-SA 4.0", "Kyutai", "Som TTS", "Porjai", "THAI SER"]) assert.ok(notice.includes(s), s);
 });
 
