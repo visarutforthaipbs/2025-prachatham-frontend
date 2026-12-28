@@ -43,6 +43,16 @@ test("ณ is read นะ only when it stands alone", () => {
   assert.equal(say("เหลียง"), "lia̯ŋ˩˩˦");
 });
 
+test("short forms are read by what is around them", () => {
+  const flat = (t) => say(t).replace(/[ .]+/g, ".");
+  for (const [written, spoken] of [
+    ["อ.ไพสิฐ กล่าว", "อาจารย์ ไพสิฐ กล่าว"], ["อ.แม่ริม จ.เชียงใหม่", "อำเภอ แม่ริม จังหวัด เชียงใหม่"],
+    ["ม.รามคำแหง", "มหาวิทยาลัย รามคำแหง"], ["ม.4 ต.บ้านปง", "หมู่ 4 ตำบล บ้านปง"], ["ชั้น ม.6", "ชั้น มอ 6"], ["ม.39", "มาตรา 39"],
+    ["วัด 5 ม. จาก", "วัด 5 เมตร จาก"], ["โควิด19 ม.15", "โควิด19 หมู่ 15"], ["21 ม.ค. 2568", "21 มกราคม 2568"],
+    ["ป่าที่ ชม.13", "ป่าที่ ชอมอ 13"], ["ภายใน 24 ชม.", "ภายใน 24 ชั่วโมง"], ["นาน 2 ชม.30 นาที", "นาน 2 ชั่วโมง 30 นาที"], ["30 กม./ชม.", "30 กิโลเมตร ต่อ ชั่วโมง"],
+  ]) assert.equal(flat(written), flat(spoken), written);
+});
+
 test("pieces stay short enough for the model and nothing is dropped", () => {
   const pieces = reader.segments("ประชาชนในพื้นที่ป่า".repeat(60) + "\nจบข่าว");
   assert.ok(pieces.every((s) => s.p.length <= 230 && s.gap >= 0));

@@ -17,6 +17,7 @@ Add it to `public/tts/v1/words.json`: how it is written -> how it sounds in Thai
 | `voice.bin` | `pack.py` from the 15M model of `FireH2O/MrJMThaiTTS_CT` + a reference voice slowed to 0.75x. Config: `flow_depth 6, flow_dim 512, flow_type lsd, eos_threshold -4.0` |
 | `ipa.json` | FastThaiG2P data + `ipa-fixes.json` |
 | `en.json` | `build_en.mjs` |
+| `districts.js` | district names, so `reader.js` says อ. as อำเภอ before a place and อาจารย์ before a person. `reader.js` imports it: ship both together. A place read as อาจารย์ is missing from this list |
 | `engine/` | xn-ptts wasm build; `relaxed` for Chrome/Firefox, `simd` for Safari/iOS |
 
 `voice.bin` and `engine/` are cached for a year (`vercel.json`): to change them make a new folder (`v2`) and update `TTS_BASE`. The other files may be edited in place.

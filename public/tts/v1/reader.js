@@ -2,6 +2,7 @@
 // Own code. Data and rules it uses: see NOTICE.txt in this folder.
 import { normalize } from "./normalizer.js";
 import { readSyllable, spellLetters } from "./syllable.js";
+import { DISTRICTS } from "./districts.js";
 
 const MARK = /[\u0E30-\u0E3A\u0E45\u0E47-\u0E4E]/, LEAD = /[\u0E40-\u0E44]/, THAI = /[\u0E01-\u0E4E]/;
 const CONSONANT = /^[\u0E01-\u0E2E]$/;
@@ -10,11 +11,30 @@ const BREAK = "\\s\"'“”‘’()\\[\\]{},;:!?…•·|";
 
 // Abbreviations said as the full word. Only when nothing Thai is glued in front ("อบต." must not become "อบ"+"ตำบล").
 const SHORT = {
-  "ต.ค.": "ตุลาคม", "อ.": "อำเภอ", "ต.": "ตำบล", "จ.": "จังหวัด", "ม.": "หมู่", "ถ.": "ถนน", "ศ.": "ศาสตราจารย์", "พ.ศ.": "พอสอ", "พ.ศ": "พอสอ", "ค.ศ.": "คอสอ",
+  "ม.ค.": "มกราคม",  "ต.ค.": "ตุลาคม", "อ.": "อำเภอ", "ต.": "ตำบล", "จ.": "จังหวัด", "ม.": "หมู่", "ถ.": "ถนน", "ศ.": "ศาสตราจารย์", "พ.ศ.": "พอสอ", "พ.ศ": "พอสอ", "ค.ศ.": "คอสอ",
   "ชม.": "ชั่วโมง", "ด.ญ.": "เด็กหญิง", "ด.ช.": "เด็กชาย", "ผอ.": "ผออ", "รมว.": "รัฐมนตรีว่าการ", "ครม.": "คณะรัฐมนตรี", "กก.": "กิโลกรัม", "กม.": "กิโลเมตร",
   "มค.": "มกราคม", "กพ.": "กุมภาพันธ์", "มีค.": "มีนาคม", "เมย.": "เมษายน", "พค.": "พฤษภาคม", "มิย.": "มิถุนายน", "กค.": "กรกฎาคม", "สค.": "สิงหาคม", "กย.": "กันยายน", "ตค.": "ตุลาคม", "พย.": "พฤศจิกายน", "ธค.": "ธันวาคม",
 };
 const SHORT_RE = new RegExp(`(?<![\\u0E01-\\u0E4E.])(${Object.keys(SHORT).sort((a, b) => b.length - a.length).map((k) => k.replace(/\./g, "\\.")).join("|")})`, "g");
+
+// Abbreviations whose word depends on what is around them. Runs before SHORT. segments() has already turned spaces next to numbers into JOIN.
+const ALONE = "(?<![\\u0E01-\\u0E4E.])", SP = `[\\s${JOIN}]*`, DISTRICT = new RegExp(`^(?:${[...DISTRICTS].sort((a, b) => b.length - a.length).join("|")})`);
+const AJARN = new RegExp(`${ALONE}อ\\.${SP}(?=([\\u0E01-\\u0E4E]{2,}(?:${SP}จ\\.)?))`, "g"), MO = new RegExp(`${ALONE}ม\\.${SP}(?=([\\u0E01-\\u0E4E])|(\\d+)(\\/\\d)?)`, "g"), ROAD = new RegExp(`(${ALONE}|ทช\\.)ชม\\.${SP}(?=\\d)`, "g");
+function pick(t) {
+  const near = (s) => s.replaceAll(JOIN, " ");
+  return t.replace(/กม\.\s*\/\s*ชม\./g, `กิโลเมตร${JOIN}ต่อ${JOIN}ชั่วโมง`).replace(/ตรม\.\s*\/\s*/g, `ตารางเมตร${JOIN}ต่อ${JOIN}`).replace(/กก\.วล\./g, `กอกอวอลอ${JOIN}`)
+    .replace(ROAD, (m, road, i, all) => /[\d๐-๙]\s*$/.test(near(all.slice(0, i))) || /^\d+\s*นาที/.test(near(all.slice(i + m.length))) ? m : `${road}ชอมอ${JOIN}`) // "ชม.13" is a unit or road code, "24 ชม." is hours
+    .replace(AJARN, (m, next) => DISTRICT.test(next) || /จ\.$/.test(next) ? m : `อาจารย์${JOIN}`)
+    .replace(MO, (m, name, num, room, i, all) => {
+      const end = i + m.length;
+      if (/^[ก-ฮ]{1,2}\./.test(all.slice(end))) return m; // "ม.ค.", "ม.ป.ป."
+      if ((name || /[^.]$/.test(m)) && /\d\s*$/.test(near(all.slice(0, i)))) return `เมตร${JOIN}`; // "5 ม. จาก", but "โควิด19 ม.15" is village 15
+      if (name) return `มหาวิทยาลัย${JOIN}`;
+      if (+num > 30) return `มาตรา${JOIN}`;
+      const before = near(all.slice(Math.max(0, i - 14), i)), after = near(all.slice(end + num.length, end + num.length + 24));
+      return +num <= 6 && !/^\s*(?:ต\.|ตำบล)/.test(after) && (room || /ชั้น|ระดับ|เทียบ|ตอน|จบ|เรียน|[–-]\s*$/.test(before) || /^\s*(?:\(เรียน|โรงเรียน|[–-]\s*ม\.)/.test(after)) ? `มอ${JOIN}` : m;
+    });
+}
 
 /** Cut one very long phrase between words into even parts the model can hold. */
 function fold(p, max) {
@@ -56,7 +76,7 @@ export class Reader {
 
   prep(t, bank) {
     for (const [a, b] of this.lists.exact) t = t.split(a).join(b);
-    t = t.replace(/[\u200B-\u200D\uFEFF\u00AD]/g, "").replace(/\u00A0/g, " ")
+    t = pick(t.replace(/[\u200B-\u200D\uFEFF\u00AD]/g, "").replace(/\u00A0/g, " ")
       .replace(/(?<![\u0E01-\u0E4E])ณ(?=\s)|(?<=อยู่)ณ(?=\s)/g, "นะ") // the word "ณ" alone; never the last letter of "ประมาณ ", "บริเวณ "
       .replace(/https?:\/\/\S+|www\.\S+/g, " ")
       .replace(/เเ/g, "แ").replace(/\u0E4D([\u0E48-\u0E4B]?)\u0E32/g, "$1\u0E33").replace(/\u0E4D([\u0E48-\u0E4B])/g, "$1") // เเ -> แ, นํ้า -> น้ำ
@@ -65,7 +85,7 @@ export class Reader {
       .replace(/\b([01]?\d|2[0-4])[.:]([0-5]\d)\s*(?:น\.|นาฬิกา)/g, (_, h, m) => `${+h}${JOIN}นาฬิกา${+m ? `${JOIN}${+m}${JOIN}นาที` : ""}`)
       .replace(/(^|[^\d-])([1-9][\d,.]*)\s*[-–—]\s*(?=\d)(?!\d+-)/g, `$1$2${JOIN}ถึง${JOIN}`)
       .replace(/([\u0E01-\u0E4E.])\s*[–—]\s*(?=\d)/g, `$1${JOIN}ถึง${JOIN}`) // "1 มกราคม–29 เมษายน"
-      .replace(SHORT_RE, (m) => SHORT[m] + JOIN)
+    ).replace(SHORT_RE, (m, _, i, all) => /^[ก-ฮ]\.$/.test(m) && /^(?!ดร\.)[ก-ฮ]{1,2}\./.test(all.slice(i + m.length)) ? m : SHORT[m] + JOIN) // "อ.อ.ป." is spelled out, not "อำเภอ"
       .replace(/([\u0E01-\u0E4E])\s*\/\s*(?=[\u0E01-\u0E4E])/g, "$1 ").replace(/#|_|\*/g, " ").replace(/&/g, " และ ").replace(/\+/g, " บวก ");
     return normalize(this.english(t, bank).replace(/\s*ๆ/g, REPEAT));
   }
