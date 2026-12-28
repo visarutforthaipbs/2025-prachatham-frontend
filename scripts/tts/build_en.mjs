@@ -1,13 +1,13 @@
-// Builds public/tts/v1/en.json: how English words are said inside a Thai article (word -> phonemes).
+// Builds public/tts/v2/en.json: how English words are said inside a Thai article (word -> phonemes).
 // node scripts/tts/build_en.mjs <cmudict.dict> <dict.tsv> <wordlist.json> [more-words.json]
 //   cmudict.dict  github.com/cmusphinx/cmudict (BSD-2)       -> Thai-accented phonemes by the rules below
 //   dict.tsv      github.com/wannaphong/thai-english-transliteration-dictionary (CC BY 4.0) -> wins over the rules
 //   wordlist.json which words to keep (common English + every Latin word in our posts)
 import fs from "node:fs";
-import { Reader } from "../../public/tts/v1/reader.js";
+import { Reader } from "../../public/tts/v2/reader.js";
 
 const [cmuFile, tsvFile, ...lists] = process.argv.slice(2);
-const DIR = new URL("../../public/tts/v1/", import.meta.url);
+const DIR = new URL("../../public/tts/v2/", import.meta.url);
 const keep = new Set(lists.flatMap((f) => JSON.parse(fs.readFileSync(f, "utf8"))).map((w) => w.toLowerCase()).filter((w) => /^[a-z]{2,}$/.test(w)));
 
 const V = { AA: "ɔː", AE: "ɛː", AH: "a", AO: "ɔː", AW: "aw", AY: "aj", EH: "e", ER: "ɤː", EY: "eː", IH: "i", IY: "iː", OW: "oː", OY: "ɔːj", UH: "u", UW: "uː" };

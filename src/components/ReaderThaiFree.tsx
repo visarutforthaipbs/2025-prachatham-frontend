@@ -63,7 +63,7 @@ export default function ReaderThaiFree({
   const [error, setError] = useState<string | null>(null);
   const [currentIdx, setCurrentIdx] = useState(0);
 
-  // "ai" = natural voice made on this device (public/tts/v1); "device" = the voice the OS ships with.
+  // "ai" = natural voice made on this device (public/tts/v2); "device" = the voice the OS ships with.
   const [engine, setEngine] = useState<"ai" | "device">("device");
   const [aiSupported, setAiSupported] = useState(false);
   const [ai, setAi] = useState(AI_IDLE);
