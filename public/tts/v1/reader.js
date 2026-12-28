@@ -57,6 +57,7 @@ export class Reader {
   prep(t, bank) {
     for (const [a, b] of this.lists.exact) t = t.split(a).join(b);
     t = t.replace(/[\u200B-\u200D\uFEFF\u00AD]/g, "").replace(/\u00A0/g, " ")
+      .replace(/(?<![\u0E01-\u0E4E])ณ(?=\s)|(?<=อยู่)ณ(?=\s)/g, "นะ") // the word "ณ" alone; never the last letter of "ประมาณ ", "บริเวณ "
       .replace(/https?:\/\/\S+|www\.\S+/g, " ")
       .replace(/เเ/g, "แ").replace(/\u0E4D([\u0E48-\u0E4B]?)\u0E32/g, "$1\u0E33").replace(/\u0E4D([\u0E48-\u0E4B])/g, "$1") // เเ -> แ, นํ้า -> น้ำ
       .replace(/([\u0E48-\u0E4B])([\u0E31\u0E34-\u0E39])/g, "$2$1").replace(/([\u0E31\u0E34-\u0E3A\u0E47-\u0E4E])\1+/g, "$1") // marks typed in the wrong order or twice
@@ -73,7 +74,8 @@ export class Reader {
   words(s) {
     const n = s.length, best = Array(n + 1).fill(null); best[n] = [0, 0, n, ""];
     const oe = (i) => /^อะ(?!ไ)/.test(s.slice(i, i + 3)) && /เ[ก-ฮ][รล]?[่-๋]?$/.test(s.slice(Math.max(0, i - 4), i)); // "เกอะ" is one vowel, not "เก" + "อะ"
-    const ok = (i) => i === n || (!MARK.test(s[i]) && !(i > 0 && LEAD.test(s[i - 1])) && !oe(i));
+    const ia = (i) => i > 1 && s[i - 2] === "เ" && /^[ก-ฮ]$/.test(s[i - 1]) && /^[งญนมยรลว](?:ี[่-๋]?ย|ื[่-๋]?อ)/.test(s.slice(i, i + 4)); // "เหลียง" is one syllable, not "เห" + "ลี" + "ยง"
+    const ok = (i) => i === n || (!MARK.test(s[i]) && !(i > 0 && LEAD.test(s[i - 1])) && !oe(i) && !ia(i));
     const silent = (i) => /^[\u0E01-\u0E2E][\u0E34\u0E38]?\u0E4C/.exec(s.slice(i, i + 3))?.[0].length ?? 0;
     for (let i = n - 1; i >= 0; i--) {
       let b = null;

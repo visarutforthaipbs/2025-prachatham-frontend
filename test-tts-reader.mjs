@@ -35,6 +35,14 @@ test("abbreviations, decimals, ranges and names we use", () => {
   assert.match(say("ชาวปกาเกอะญอ"), /kɤʔ/);
 });
 
+test("ณ is read นะ only when it stands alone", () => {
+  assert.equal(say("ประมาณ สองคน"), say("ประมาณสองคน"));
+  assert.doesNotMatch(say("บริเวณ นั้น"), /naʔ/);
+  assert.equal(say("จัดขึ้น ณ เชียงใหม่"), say("จัดขึ้น นะ เชียงใหม่"));
+  assert.equal(say("พ.ร.บ อากาศ"), say("พ.ร.บ. อากาศ"));
+  assert.equal(say("เหลียง"), "lia̯ŋ˩˩˦");
+});
+
 test("pieces stay short enough for the model and nothing is dropped", () => {
   const pieces = reader.segments("ประชาชนในพื้นที่ป่า".repeat(60) + "\nจบข่าว");
   assert.ok(pieces.every((s) => s.p.length <= 230 && s.gap >= 0));
