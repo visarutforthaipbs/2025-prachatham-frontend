@@ -60,14 +60,17 @@ def main():
     given = {v["key"] for v in every if v["room"] == 1 and v.get("key")}
     used = {v["key"] for v in every if v["room"] > 1 and v.get("key")} & given
     print(f"{a.env}: {len(new)} new visits, {len(every)} in total")
-    print(f"room 1 (files) {rooms[1]} | room 2 (desk) {rooms[2]} | room 3 (interview) {rooms[3]}")
-    print(f"keys taken from room 1 and used at the desk: {len(used)} of {len(given)}")
+    print(f"room 1 (files) {rooms[1]} | room 2 (desk) {rooms[2]} | room 3 (interview) {rooms[3]} | room 4 (AI service) {rooms[4]}")
+    print(f"keys taken from room 1 and used in another room: {len(used)} of {len(given)}")
     for name in ("act", "client", "country", "agent"):
         top = collections.Counter(v[name] for v in every if v.get(name)).most_common(5)
         print(f"{name}: " + ", ".join(f"{k} x{n}" for k, n in top))
     for v in new:
         if v.get("answers"):
             print("UNTRUSTED ANSWER", v["at"][:16], json.dumps(v["answers"], ensure_ascii=False))
+        if v.get("prompt") or v.get("ask"):
+            sent = {k: v.get(k) for k in ("model", "messages", "tools", "prompt", "ask")}
+            print("UNTRUSTED PROMPT", v["at"][:16], json.dumps(sent, ensure_ascii=False))
 
 
 if __name__ == "__main__":

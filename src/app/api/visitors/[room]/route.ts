@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { backDoor, clean, desk, type Reply } from "@/lib/honeypot";
+import { backDoor, brain, BRAIN_APIS, clean, desk, MAX_PROMPT_BODY, models, type Reply } from "@/lib/honeypot";
 import { getClientIP, rateLimit, rateLimitedResponse } from "@/lib/rate-limit";
 
 // Honeypot (docs/honeypot.md). Reached through the rewrites in next.config.ts.
@@ -38,15 +38,26 @@ const notFound = () => new NextResponse("Not found\n", { status: 404 });
 
 export async function GET(request: NextRequest, { params }: Context) {
   const { room } = await params;
+  const isBrain = BRAIN_APIS.includes(room);
   const reply: Reply | null =
-    room === "desk"
-      ? { status: 405, body: "Use POST\n", type: "text/plain", visit: { room: 2, act: "knock" } }
-      : backDoor(room);
+    room === "desk" || isBrain
+      ? { status: 405, body: "Use POST\n", type: "text/plain", visit: { room: isBrain ? 4 : 2, act: "knock" } }
+      : room === "models"
+        ? models(request.headers.get("authorization"))
+        : backDoor(room);
   if (!reply) return notFound();
   return tooMany(request) ?? answer(request, reply);
 }
 
 export async function POST(request: NextRequest, { params }: Context) {
-  if ((await params).room !== "desk") return notFound();
-  return tooMany(request) ?? answer(request, desk(await request.text(), request.headers.get("authorization")));
+  const { room } = await params;
+  const isBrain = BRAIN_APIS.includes(room);
+  if (room !== "desk" && !isBrain) return notFound();
+  const limited = tooMany(request);
+  if (limited) return limited;
+  // Anthropic-style clients send the key in x-api-key. Only a pretend key is ever read from it.
+  const key = request.headers.get("authorization") ?? request.headers.get("x-api-key");
+  const tooBig = Number(request.headers.get("content-length")) > MAX_PROMPT_BODY;
+  const body = tooBig ? " ".repeat(MAX_PROMPT_BODY + 1) : await request.text();
+  return answer(request, isBrain ? brain(room, body, key) : desk(body, key));
 }
