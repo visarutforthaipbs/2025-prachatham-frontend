@@ -24,6 +24,15 @@ const nextConfig: NextConfig = {
   experimental: {
     optimizePackageImports: ["react-icons", "framer-motion"],
   },
+  // Honeypot decoys, not real files: docs/honeypot.md
+  async rewrites() {
+    return [
+      { source: "/.env", destination: "/api/visitors/env" },
+      { source: "/.claude/settings.json", destination: "/api/visitors/claude" },
+      { source: "/.mcp.json", destination: "/api/visitors/mcp-json" },
+      { source: "/mcp", destination: "/api/visitors/desk" },
+    ];
+  },
   async redirects() {
     return [
       // Legacy WordPress permalinks (the old public site, now cms.*) →
