@@ -31,6 +31,10 @@ const nextConfig: NextConfig = {
       { source: "/.claude/settings.json", destination: "/api/visitors/claude" },
       { source: "/.mcp.json", destination: "/api/visitors/mcp-json" },
       { source: "/mcp", destination: "/api/visitors/desk" },
+      { source: "/v1/models", destination: "/api/visitors/models" },
+      { source: "/v1/chat/completions", destination: "/api/visitors/chat" },
+      { source: "/v1/responses", destination: "/api/visitors/responses" },
+      { source: "/v1/messages", destination: "/api/visitors/messages" },
     ];
   },
   async redirects() {
